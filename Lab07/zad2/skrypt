@@ -1,0 +1,1 @@
+echo "Ala ma kota" | tr " " "_" | tr 'A-Z' 'a-z' | tr -d "aeuioyąęó" 

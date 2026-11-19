@@ -1,0 +1,1 @@
+cat dane2.txt | tr -d "0-9" | tr -s " "

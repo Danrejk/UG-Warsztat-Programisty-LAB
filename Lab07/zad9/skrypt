@@ -1,0 +1,5 @@
+if [ -f "$1" ]; then
+	echo "Plik istnieje"
+else
+	echo "Nie ma!"
+fi

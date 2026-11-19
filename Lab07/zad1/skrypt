@@ -1,0 +1,2 @@
+head -n 5 dane.txt
+tail -n 7 dane.txt

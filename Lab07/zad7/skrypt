@@ -1,0 +1,14 @@
+echo -n "Jak sie nazywasz, chłopcze: "
+read imie
+
+echo -n "Teraz daj liczbe: "
+read a
+
+echo -n "a jeszcze jeden i jeszcze raz: "
+read b
+
+echo "Witaj, $imie"
+echo "Suma $((a+b))"
+echo "Różnica $((a-b))"
+echo "Iloczyn $((a*b))"
+echo "Iloraz $((a/b))"

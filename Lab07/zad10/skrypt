@@ -1,0 +1,12 @@
+echo -n "liczba 1: "
+read a
+echo -n "liczba 2: "
+read b
+
+if ((a > b)); then
+	echo "A > B"
+elif ((b > a)); then
+	echo "B > A"
+else
+	echo "A = B"
+fi
