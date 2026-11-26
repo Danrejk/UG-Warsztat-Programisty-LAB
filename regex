@@ -1,0 +1,52 @@
+[2] REGEX - WYRAŻENIA REGULARNE (BRE vs ERE vs POSIX vs GNU)
+------------------------------------------------------------------------------
+  Szybka mapa wszystkich metaznaków (co robi każdy symbol):
+  Symbol    BRE     ERE (-E)  Znaczenie i przykład
+  ----------------------------------------------------------------------------
+  .         .       .         Dowolny 1 znak (bez \n): k.t -> kot, kat, k5t
+  ^         ^       ^         Początek linii: ^Ala (lub negacja w [^0-9])
+  $         $       $         Koniec linii: ma$ (uwaga: ^(a|b)$, nie ^a|b$)
+  *         *       *         0 lub więcej razy: ab*c -> ac, abc, abbbc
+  +         \+      +         1 lub więcej razy: [0-9]+ -> 5, 123 (nie pusty!)
+  ?         \?      ?         0 lub 1 raz (opcjonalny): koty? -> kot, koty
+  {n,m}     \{n,m\} {n,m}     Powtórzenia: {3} dokł. 3 | {2,} min 2 | {2,4}
+  [...]     [...]   [...]     Jeden znak ze zbioru: [aeiou], [a-z], [0-9]
+  [^...]    [^...]  [^...]    Jeden znak SPOZA zbioru: [^0-9] = nie-cyfra
+  (...)     \(...\) (...)     Grupowanie (pod *,+,?) + pamięć dla \1..\9
+  |         \|      |         Alternatywa LUB: kot|pies (lub k(ot|ura))
+  \         \       \         Dosłownie znak specjalny: \. \* \$ \^ \[ \\
+  \b        \b      \b        Granica słowa: \bkot\b (też \< i \> w GNU)
+
+  Ważne zasady działania metaznaków:
+  - Zachłanność (greedy): *, +, {n,} biorą JAK NAJWIĘCEJ znaków.
+    Np. '".*"' na tekście '"a" i "b"' złapie całość '"a" i "b"', nie '"a"'.
+    Obejście: zanegowana klasa '"[^"]*"' lub leniwe +? / *? w grep -P.
+  - Wewnątrz [...] metaznaki tracą moc: [.*+?()|$] szuka dosłownie tych
+    znaków (wyjątki: ^ na początku neguje, - między znakami robi zakres,
+    ] na 1. pozycji traktowany dosłownie, np. []a] lub [^]a]).
+  - Priorytet operatorów (od najsilniejszego): [...] > kwantyfikatory (*+?{})
+    > konkatenacja (ciąg znaków) > alternatywa (|). Dlatego 'kot|pies'
+    działa bez nawiasów, ale 'k(ot|ura)' już ich wymaga.
+
+  Klasy POSIX (UWAGA: PODWÓJNE NAWIASY [[:...:]], NIE [::...::]!):
+  [[:alpha:]] Litery (z polskimi w UTF-8 PL) [[:digit:]] Cyfry 0-9
+  [[:alnum:]] Litery + cyfry                 [[:xdigit:]] Hex 0-9A-Fa-f
+  [[:lower:]] Małe litery                    [[:upper:]] Wielkie litery
+  [[:space:]] Białe znaki (spacja, tab, \n)  [[:blank:]] Spacja lub tab
+  [[:punct:]] Interpunkcja                   [[:cntrl:]] Znaki sterujące
+  [[:graph:]] Widoczne (bez spacji)          [[:print:]] Drukowalne (+sp.)
+  Łączenie/negacja: [[:alpha:]_] (litera lub '_'), [^[:digit:]] (nie-cyfra)
+
+  Skróty GNU grep (działają w grep oraz grep -E, nie tylko w -P):
+  \w          Znak słowa: [[:alnum:]_]       \W   Nie-znak: [^[:alnum:]_]
+  \s          Biały znak: [[:space:]]        \S   Nie-biały: [^[:space:]]
+  \B          NIE-granica słowa: \Bkot\B     (dopasuje 'kot' w 'łaskotki')
+  (W grep -P dodatkowo: \d cyfra, \D nie-cyfra, +? *? leniwe, (?=...) look)
+
+  Odwołania wsteczne (\1 .. \9 - działają w BRE i ERE):
+  Wymagają DOKŁADNIE TEGO SAMEGO tekstu, który wcześniej wpadł do (...):
+  - [0-9]{3}        -> dowolne 3 cyfry (123, 509, 555)
+  - ([0-9])\1{2}    -> ta sama cyfra 3 razy (555, 666, NIE 123)
+  - ([a-z]),.*\1$   -> ta sama litera przed ',' i na końcu linii:
+                       'Anna,Warska'  -> ([a-z])='a', koniec='a' (OK)
+                       'Jan,Kowalski' -> ([a-z])='n', koniec='i' (NIE)

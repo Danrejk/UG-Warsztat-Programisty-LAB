@@ -1,0 +1,169 @@
+==============================================================================
+  ŚCIĄGA: BASH + GREP / REGEX / CUT / WC / POTOKI (Lab05i06 + okolice)
+==============================================================================
+
+[1] GREP - WYSZUKIWANIE WZORCÓW
+  grep [opcje] 'wzorzec' plik...    |   cmd | grep [opcje] 'wzorzec'
+------------------------------------------------------------------------------
+  Użyte w Lab05i06:
+  -E          Rozszerzone regexy (ERE: +, ?, |, (), {n} bez \)   [egrep]
+  -i          Ignoruj wielkość liter (case-insensitive)
+  -v          Odwróć dopasowanie (wypisz linie NIEpasujące)
+  -w          Tylko całe słowa (granice słów dookoła wzorca)
+  -n          Dodaj numer linii przed treścią (nr:linia)
+
+  Pobliskie i przydatne:
+  -F          Zwykły tekst bez regexów (., *, [ dosłownie)       [fgrep]
+  -c          Wypisz tylko liczbę pasujących linii (zamiast | wc -l)
+  -o          Wypisz TYLKO dopasowany fragment (każde trafienie osobno)
+  -x          Wzorzec musi pasować do CAŁEJ linii (jak ^...$)
+  -l / -L     Wypisz tylko nazwy plików z trafieniem / bez trafienia
+  -h / -H     Ukryj / wymuś nazwę pliku przy wielu plikach
+  -q          Tryb cichy (brak wyjścia, tylko kod 0/1 dla if / &&)
+  -r / -R     Rekurencyjnie w katalogach (-R podąża za symlinkami)
+  -A N/-B N   Kontekst: N linii PO (After) / PRZED (Before) trafieniem
+  -C N        Kontekst: N linii przed i po trafieniu
+  -m N        Zatrzymaj się po N dopasowaniach
+  -e WZORZEC  Kolejny wzorzec (OR) lub wzorzec zaczynający się od '-'
+  -f PLIK     Wczytaj wzorce z pliku (po jednym w linii)
+  -P          Regexy Perla PCRE (\d, \s, +?, (?=...)) - GNU grep
+
+[2] REGEX - WYRAŻENIA REGULARNE (BRE vs ERE vs POSIX vs GNU)
+------------------------------------------------------------------------------
+  Kotwice i granice:
+  ^           Początek linii                 ^Ala
+  $           Koniec linii                   a$  (musi być na końcu gałęzi!)
+  \b          Granica słowa (GNU)            \bkot\b   ski\b
+  \B          NIE-granica słowa (GNU)        \Bkot\B   (kot wewnątrz słowa)
+  \<  \>      Początek / koniec słowa (GNU)  \<kot\>
+
+  Znaki i eskejpowanie:
+  .           Dowolny 1 znak (oprócz \n)     . .
+  \X          Znak dosłownie                 \.  \$  \^  \*  \\  \[  \(
+
+  Klasy znaków [...]:
+  [abc]       Jeden ze znaków a, b lub c     [aeiouyąęó]
+  [^abc]      Negacja: wszystko OPRÓCZ a,b,c [^0-9]
+  [a-z]       Zakres (uwaga na locale PL!)   [0-9]  [A-Z]
+  [-a] []a]   Dosłowne '-' na pocz./końcu, ']' jako pierwszy znak w [...]
+
+  Klasy POSIX (UWAGA: PODWÓJNE NAWIASY [[:...:]], NIE [::...::]!):
+  [[:alpha:]] Litery (z polskimi w UTF-8 PL) [[:digit:]] Cyfry 0-9
+  [[:alnum:]] Litery + cyfry                 [[:xdigit:]] Hex 0-9A-Fa-f
+  [[:lower:]] Małe litery                    [[:upper:]] Wielkie litery
+  [[:space:]] Białe znaki (spacja, tab, \n)  [[:blank:]] Spacja lub tab
+  [[:punct:]] Interpunkcja                   [[:cntrl:]] Znaki sterujące
+  [[:graph:]] Widoczne (bez spacji)          [[:print:]] Drukowalne (+sp.)
+  Łączenie/negacja: [[:alpha:]_] (litera lub '_'), [^[:digit:]] (nie-cyfra)
+
+  Skróty GNU grep (działają w grep oraz grep -E, nie tylko w -P):
+  \w          Znak słowa: [[:alnum:]_]       \W   Nie-znak: [^[:alnum:]_]
+  \s          Biały znak: [[:space:]]        \S   Nie-biały: [^[:space:]]
+  (W grep -P dodatkowo: \d cyfra, \D nie-cyfra, +? *? leniwe, (?=...) look)
+
+  Kwantyfikatory        BRE (grep)     ERE (grep -E)   Znaczenie
+  ----------------------------------------------------------------------------
+  0 lub więcej          *              *               dowolnie wiele (też 0)
+  1 lub więcej          \+             +               co najmniej raz
+  0 lub 1               \?             ?               opcjonalny element
+  Dokładnie n           \{n\}          {n}             np. [0-9]{4}
+  Co najmniej n         \{n,\}         {n,}            np. [a-z]{3,}
+  Od n do m             \{n,m\}        {n,m}           np. [0-9]{2,4}
+  Do m razy             \{,m\}         {,m}            GNU rozszerzenie
+
+  Alternatywa, grupowanie i odwołania wsteczne:
+  ----------------------------------------------------------------------------
+  [A] Alternatywa (LUB):    ERE (-E): |          BRE: \|
+      grep -E 'kot|pies'         -> pasuje 'kot' LUB 'pies'
+      grep -E 'k(ot|ura)'        -> 'kot' lub 'kura' (nawias ogranicza '|')
+
+  [B] Grupowanie:           ERE (-E): (...)      BRE: \(...\)
+      1) Łączy znaki w całość pod kwantyfikator:
+         grep -E '(ha){3}'       -> 'hahaha' (bez nawiasów ha{3} = 'haaa')
+      2) Zapamiętuje dopasowany tekst jako grupę 1, 2, ... (od lewej '(')
+
+  [C] Odwołanie wsteczne:   \1 .. \9  (w GNU grep działa też z -E)
+      Wymaga DOKŁADNIE TEGO SAMEGO tekstu, który wcześniej wpadł do grupy:
+      - [0-9]{3}        -> dowolne 3 cyfry (123, 509, 555)
+      - ([0-9])\1{2}    -> ta sama cyfra 3 razy (555, 666, NIE 123):
+                           ([0-9]) łapie np. '5' -> \1{2} wymaga '55'
+      - ([a-z]),.*\1$   -> ta sama litera przed ',' i na końcu linii:
+                           'Anna,Warska'  -> ([a-z])='a', koniec='a' (OK)
+                           'Jan,Kowalski' -> ([a-z])='n', koniec='i' (NIE)
+
+[3] CUT I POBLISKIE NARZĘDZIA KOLUMNOWE / EDYCYJNE
+------------------------------------------------------------------------------
+  cut - wycinanie wg separatora (tylko 1 znak!) lub pozycji:
+  -d","       Ustaw separator (domyślnie TAB; nie scala wielu spacji!)
+  -f 2,3,5    Kolumny 2,3,5   | -f 2-4 (od 2 do 4) | -f 2- (od 2) | -f -3
+  -c 1-5      Wytnij znaki 1..5 z linii            | -b 1-5 (bajty)
+  -s          Pomiń linie bez separatora
+  --complement           Wszystkie kolumny OPRÓCZ -f
+  --output-delimiter=";" Zmień separator na wyjściu
+
+  tr - zamiana/usuwanie pojedynczych znaków (tylko stdin!):
+  tr ',' ';'           Zamień ',' na ';'
+  tr -s ' '            Ściśnij wielokrotne spacje do 1 (super przed cut!)
+  tr -d '\r'           Usuń znak CR (naprawa końców linii Windows CRLF)
+  tr 'a-z' 'A-Z'       Małe na wielkie (ASCII; przy PL użyj awk toupper)
+
+  awk - gdy cut to za mało (wiele spacji, warunki, zmiana kolejności):
+  awk -F',' '{print $3, $2}' plik    Separator ',', wypisz kol. 3 potem 2
+  awk -F',' '$3 ~ /ski$/ {print $2}' Regex na 3. kol. ($3 !~ /.../ = nie)
+  awk -F',' 'NR>1 && $5 ~ /^198/'    Pomiń nagłówek (NR>1) + filtr 5. kol.
+  Zmienne awk: $0 cała linia | $1..$N pola | $NF ostatnie | NR nr linii
+
+  sed - edytor strumieniowy (zamiana / filtrowanie linii):
+  sed 's/stare/nowe/g' plik          Zamień wszystkie w linii (g = global)
+  sed -E 's/([0-9]+)/[\1]/g'         Zamiana z ERE (-E) i grupą \1
+  sed -n '2,5p' plik                 Wypisz tylko linie 2..5 (-n wycisza)
+  sed '/wzorzec/d' plik              Usuń linie pasujące do wzorca
+  sed -i 's/a/b/g' plik              Edycja pliku w miejscu (ostrożnie!)
+
+  paste - łączenie plików kolumnami obok siebie:
+  paste -d',' plik1.txt plik2.txt    Skleja linie obok siebie z separatorem
+
+[4] WC, SORTOWANIE, UNIKALNOŚĆ, PODGLĄD
+------------------------------------------------------------------------------
+  wc - zliczanie (z stdin lub pliku):
+  -l  linie   |  -w  słowa   |  -c  bajty   |  -m  znaki (UTF-8 / PL!)
+  Tip: wc -l < plik  albo  grep -c 'wzorzec' plik  (bez nazwy pliku/spacji)
+
+  sort - sortowanie linii:
+  -n  liczbowo    | -r  malejąco   | -u  unikalne (jak sort | uniq)
+  -f  ignoruj A/a | -h  rozmiary K/M/G | -t',' -k3  wg 3. kolumny CSV
+
+  uniq - usuwa TYLKO SĄSIEDNIE duplikaty (zwykle po sort!):
+  sort plik | uniq -c        Policz wystąpienia każdej unikalnej linii
+  -d  tylko powtórzone  | -u  tylko unikalne (raz)  | -i  ignoruj wielkość
+
+  head / tail / nl / rev / tee:
+  head -n 5       Pierwsze 5 linii     | tail -n 5    Ostatnie 5 linii
+  tail -n +2      Od 2. linii do końca (świetne do pomijania nagłówka CSV!)
+  tail -f log     Śledzenie dopisywanych linii na żywo
+  nl plik         Ponumeruj linie      | rev plik     Odwróć znaki w linii
+  cmd | tee out   Zapisz do pliku out i jednocześnie wypisz dalej w potok
+
+[5] BASH: POTOKI, CYTOWANIE, PRZEKIEROWANIA
+------------------------------------------------------------------------------
+  '...'       Apostrofy: WSZYSTKO dosłownie -> ZALECANE do regexów!
+  "..."       Cudzysłowy: chronią spacje i *, ALE rozwijają $zmienne i $(cmd)
+              (dlatego bezpieczniej 'a$' niż "a$", a "$." NIE znaczy koniec!)
+  Bez ""/''   Bash rozwija * ? [...] na nazwy plików (globbing) przed grep!
+
+  |           Potok: stdout lewej komendy -> stdin prawej
+  >  / >>     Przekieruj stdout do pliku: nadpisz (>) / dopisz (>>)
+  <           Stdin z pliku: wc -l < tekst.txt
+  2> / &>     Przekieruj błędy (stderr) / oba wyjścia (stdout+stderr)
+  cmd1 && cmd2  Wykonaj cmd2 tylko jeśli cmd1 zakończył się sukcesem (0)
+  cmd1 || cmd2  Wykonaj cmd2 tylko jeśli cmd1 zakończył się błędem (!= 0)
+  $(cmd)      Podstaw wynik polecenia, np. echo "Linii: $(wc -l < plik)"
+
+[6] CZĘSTE PUŁAPKI (z Lab05i06 i zadań)
+------------------------------------------------------------------------------
+  1. [::alpha::] nie istnieje -> poprawnie: [[:alpha:]] (podwójne nawiasy!)
+  2. grep "$."   nie szuka końca -> kropka na końcu: '\.$', dowolny: '.$'
+  3. Brak \b na końcu w \b[[:alpha:]]{6} dopasuje słowa >=6 liter, nie ==6
+  4. uniq bez sort nie usunie odległych duplikatów -> zawsze: sort | uniq
+  5. cut nie działa dobrze na wielu spacjach -> tr -s ' ' | cut lub awk
+==============================================================================
